@@ -17,6 +17,8 @@ from forge.discovery.models import (
 )
 from forge.discovery.specification import (
     DiscoverySpecification,
+    SpecificationIssue,
+    SpecificationIssueKind,
     build_specification,
     render_specification_markdown,
 )
@@ -119,17 +121,21 @@ def test_build_preserves_claims_provenance_and_stable_ids() -> None:
 def test_incomplete_discovery_and_known_conflict_are_reviewable() -> None:
     discovery = ProjectDiscovery(original_idea="A project idea")
     specification = build_specification(discovery)
-    assert any(issue.kind == "gap" for issue in specification.issues)
+    assert any(issue.kind is SpecificationIssueKind.GAP for issue in specification.issues)
     assert not discovery.in_scope
 
     discovery = _discovery()
     discovery.out_of_scope.append(_item("Create workout programs"))
     specification = build_specification(discovery)
     kinds = {issue.kind for issue in specification.issues}
-    assert kinds == {"gap", "unresolved_question", "contradiction"}
+    assert kinds == set(SpecificationIssueKind)
     assert any("deferred" in issue.statement for issue in specification.issues)
     assert any("unanswered" in issue.statement for issue in specification.issues)
-    conflict = next(issue for issue in specification.issues if issue.kind == "contradiction")
+    conflict = next(
+        issue
+        for issue in specification.issues
+        if issue.kind is SpecificationIssueKind.CONTRADICTION
+    )
     assert len(conflict.related_ids) == 2
     assert set(conflict.related_ids) <= set(specification.item_ids.values())
 
@@ -145,6 +151,7 @@ def test_markdown_is_deterministic_and_marks_proposed_and_unresolved_items() -> 
     assert "Coach App — CLARIFIED; evidence: clarification:q-1" in markdown
     assert "q-accounts" in markdown
     assert "## Gaps and Unresolved Issues" in markdown
+    assert "[gap]" in markdown
     assert specification.item_ids["functional_requirements.1"] in markdown
 
     discovery = ProjectDiscovery(original_idea="A ``` idea", in_scope=[_item("# external heading")])
@@ -164,6 +171,14 @@ def test_rejects_malformed_or_inconsistent_specification() -> None:
         DiscoverySpecification.model_validate({**data, "issues": []})
     with pytest.raises(ValidationError):
         DiscoverySpecification.model_validate({**data, "unexpected": True})
+
+    issue_data = specification.issues[0].model_dump()
+    assert (
+        SpecificationIssue.model_validate_json(specification.issues[0].model_dump_json()).kind
+        is SpecificationIssueKind.GAP
+    )
+    with pytest.raises(ValidationError):
+        SpecificationIssue.model_validate({**issue_data, "kind": "unsupported"})
 
     data["discovery"]["functional_requirements"][0]["evidence_ref"] = None
     with pytest.raises(ValidationError):

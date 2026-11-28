@@ -20,6 +20,7 @@ from forge.discovery.models import (
     Requirement,
 )
 from forge.error.clarification_errors import ClarificationError
+from forge.utils.text_utils import normalize_text
 
 _USERS_QUESTION = "Who are the intended users?"
 _PROBLEM_QUESTION = "What problem should the application solve?"
@@ -57,16 +58,10 @@ class ClarificationRound:
     limit_reached: bool = False
 
 
-def _normalize_text(text: str) -> str:
-    """Normalize text for comparison without changing the stored wording."""
-
-    return " ".join(text.casefold().split())
-
-
 def _generate_question_id(text: str) -> str:
     """Derive a stable ID from normalized question text."""
 
-    return f"q-{sha256(_normalize_text(text).encode('utf-8')).hexdigest()[:16]}"
+    return f"q-{sha256(normalize_text(text).encode('utf-8')).hexdigest()[:16]}"
 
 
 def _collect_confirmed_statements(discovery: ProjectDiscovery) -> set[str]:
@@ -82,7 +77,7 @@ def _collect_confirmed_statements(discovery: ProjectDiscovery) -> set[str]:
     ]
 
     return {
-        _normalize_text(item.statement)
+        normalize_text(item.statement)
         for item in items
         if item.source in (InformationSource.USER, InformationSource.CLARIFIED)
     }
@@ -140,11 +135,11 @@ def select_clarification_round(
     if not updated_discovery.functional_requirements:
         add_question_candidate(0, _CAPABILITY_QUESTION, True)
 
-    out_of_scope_list = {_normalize_text(item.statement) for item in updated_discovery.out_of_scope}
+    out_of_scope_list = {normalize_text(item.statement) for item in updated_discovery.out_of_scope}
 
     # Check if any inferred items are already confirmed; if so, don't ask about them.
     for requirement in updated_discovery.functional_requirements:
-        if _normalize_text(requirement.statement) in out_of_scope_list:
+        if normalize_text(requirement.statement) in out_of_scope_list:
             add_question_candidate(
                 0, f"Is this capability in scope: {requirement.statement}?", True
             )
@@ -161,7 +156,7 @@ def select_clarification_round(
     for user in updated_discovery.target_users:
         if (
             user.name.source is InformationSource.INFERRED
-            and _normalize_text(user.name.statement) not in confirmed_statements
+            and normalize_text(user.name.statement) not in confirmed_statements
         ):
             add_question_candidate(2, f"Are these intended users: {user.name.statement}?", True)
 
@@ -169,7 +164,7 @@ def select_clarification_round(
     for constraint in updated_discovery.constraints:
         if (
             constraint.source is InformationSource.INFERRED
-            and _normalize_text(constraint.statement) not in confirmed_statements
+            and normalize_text(constraint.statement) not in confirmed_statements
         ):
             add_question_candidate(2, f"Is this constraint required: {constraint.statement}?", True)
 
@@ -177,7 +172,7 @@ def select_clarification_round(
     for requirement in updated_discovery.functional_requirements:
         if (
             requirement.source is InformationSource.INFERRED
-            and _normalize_text(requirement.statement) not in confirmed_statements
+            and normalize_text(requirement.statement) not in confirmed_statements
         ):
             add_question_candidate(
                 2, f"Is this a required capability: {requirement.statement}?", True
@@ -187,7 +182,7 @@ def select_clarification_round(
     for assumption in updated_discovery.assumptions:
         if (
             assumption.source is InformationSource.INFERRED
-            and _normalize_text(assumption.statement) not in confirmed_statements
+            and normalize_text(assumption.statement) not in confirmed_statements
         ):
             add_question_candidate(3, f"Is this assumption correct: {assumption.statement}?", False)
 
@@ -195,7 +190,7 @@ def select_clarification_round(
     for requirement in updated_discovery.quality_requirements:
         if (
             requirement.source is InformationSource.INFERRED
-            and _normalize_text(requirement.statement) not in confirmed_statements
+            and normalize_text(requirement.statement) not in confirmed_statements
         ):
             add_question_candidate(
                 5, f"Is this quality requirement important: {requirement.statement}?", False
@@ -203,20 +198,20 @@ def select_clarification_round(
 
     question_index_by_text = {
         # Example entry: "which platform?": 0
-        _normalize_text(question.question): index
+        normalize_text(question.question): index
         for index, question in enumerate(updated_discovery.open_questions)
     }
 
     resolved_questions = {
         # Example member: "can clients sign in?"
-        _normalize_text(question.question)
+        normalize_text(question.question)
         for question in updated_discovery.open_questions
         if question.id is not None or question.status is not QuestionStatus.UNRESOLVED
     }
 
     question_text_by_id = {
         # Example entry: "q-existing": "can clients sign in?"
-        question.id: _normalize_text(question.question)
+        question.id: normalize_text(question.question)
         for question in updated_discovery.open_questions
         if question.id is not None
     }
@@ -224,7 +219,7 @@ def select_clarification_round(
     selected_questions: list[OpenQuestion] = []
 
     for _, text, blocking, index in sorted(question_candidates, key=lambda candidate: candidate[0]):
-        question_text = _normalize_text(text)
+        question_text = normalize_text(text)
         if question_text in resolved_questions:
             # Skip questions that are already asked, answered, or deferred.
             continue

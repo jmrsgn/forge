@@ -18,6 +18,7 @@ from forge.discovery.models import (
 from forge.discovery.specification import (
     DiscoverySpecification,
     SpecificationIssue,
+    SpecificationIssueKind,
     render_specification_markdown,
 )
 from forge.error.review_errors import ReviewError
@@ -61,9 +62,9 @@ def _blocking_issues(specification: DiscoverySpecification) -> tuple[Specificati
     return tuple(
         issue
         for issue in specification.issues
-        if issue.kind in ("gap", "contradiction")
+        if issue.kind in (SpecificationIssueKind.GAP, SpecificationIssueKind.CONTRADICTION)
         or (
-            issue.kind == "unresolved_question"
+            issue.kind is SpecificationIssueKind.UNRESOLVED_QUESTION
             and bool(blocking_question_ids.intersection(issue.related_ids))
         )
     )
