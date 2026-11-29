@@ -23,7 +23,7 @@ from forge.discovery.review import (
     can_handoff,
     prepare_specification_review,
     record_review_decision,
-    specification_revision,
+    generate_specification_revision_id,
 )
 from forge.discovery.specification import build_specification
 
@@ -86,7 +86,7 @@ def test_explicit_approval_of_eligible_review_allows_handoff() -> None:
     specification = build_specification(_discovery())
     review = prepare_specification_review(specification)
 
-    assert review.revision_id == specification_revision(specification)
+    assert review.revision_id == generate_specification_revision_id(specification)
     assert review.blocking_issues == ()
     assert len(review.informational_issues) == 1
     assert review.unresolved_questions[0].status is QuestionStatus.DEFERRED
@@ -158,7 +158,7 @@ def test_stale_review_and_approval_cannot_authorize_changed_specification() -> N
         DiscoveryItem(statement="Clients use mobile devices", source=InformationSource.INFERRED)
     )
     changed = build_specification(discovery)
-    assert specification_revision(changed) != review.revision_id
+    assert generate_specification_revision_id(changed) != review.revision_id
     assert not can_handoff(changed, approval)
     with pytest.raises(ReviewError, match="no longer current"):
         record_review_decision(review, changed, decision=ReviewDecision.APPROVE)
@@ -191,18 +191,25 @@ def test_missing_or_malformed_decisions_and_reviews_are_rejected() -> None:
 def test_revision_is_deterministic_and_includes_provenance_and_issues() -> None:
     discovery = _discovery()
     first = build_specification(discovery)
-    assert specification_revision(first) == specification_revision(build_specification(discovery))
+    assert generate_specification_revision_id(first) == generate_specification_revision_id(
+        build_specification(discovery)
+    )
 
     discovery.clarification_rounds += 1
-    assert specification_revision(build_specification(discovery)) == specification_revision(first)
+    assert generate_specification_revision_id(
+        build_specification(discovery)
+    ) == generate_specification_revision_id(first)
 
     discovery.functional_requirements[0] = Requirement(
         statement="Create workout programs", source=InformationSource.INFERRED
     )
-    changed_provenance_revision = specification_revision(build_specification(discovery))
-    assert changed_provenance_revision != specification_revision(first)
+    changed_provenance_revision = generate_specification_revision_id(build_specification(discovery))
+    assert changed_provenance_revision != generate_specification_revision_id(first)
 
     discovery.open_questions[0] = OpenQuestion(
         question="Should clients have accounts?", id="q-accounts", blocking=True
     )
-    assert specification_revision(build_specification(discovery)) != changed_provenance_revision
+    assert (
+        generate_specification_revision_id(build_specification(discovery))
+        != changed_provenance_revision
+    )

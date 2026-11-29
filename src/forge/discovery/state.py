@@ -10,7 +10,7 @@ from forge.discovery.review import (
     ReviewDecision,
     ReviewDecisionRecord,
     can_handoff,
-    specification_revision,
+    generate_specification_revision_id,
 )
 from forge.discovery.specification import DiscoverySpecification, build_specification
 
@@ -51,7 +51,7 @@ class DiscoveryState(BaseModel):
     @model_validator(mode="after")
     def validate_integrity(self) -> Self:
         """Check the derived revision and contiguous decision ordering."""
-        if self.specification_revision != specification_revision(
+        if self.specification_revision != generate_specification_revision_id(
             build_specification(self.discovery)
         ):
             raise ValueError("Stored specification revision does not match discovery")
@@ -85,7 +85,9 @@ class DiscoveryState(BaseModel):
         return type(self)(
             schema_version=PERSISTENCE_SCHEMA_VERSION,
             generation=self.generation,
-            specification_revision=specification_revision(build_specification(validated)),
+            specification_revision=generate_specification_revision_id(
+                build_specification(validated)
+            ),
             discovery=validated,
             review_history=[entry.model_dump() for entry in self.review_history],
         )
@@ -124,7 +126,7 @@ def new_discovery_state(discovery: ProjectDiscovery) -> DiscoveryState:
     return DiscoveryState(
         schema_version=PERSISTENCE_SCHEMA_VERSION,
         generation=1,
-        specification_revision=specification_revision(build_specification(validated)),
+        specification_revision=generate_specification_revision_id(build_specification(validated)),
         discovery=validated,
         review_history=[],
     )

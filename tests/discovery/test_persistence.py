@@ -33,7 +33,7 @@ from forge.discovery.review import (
     can_handoff,
     prepare_specification_review,
     record_review_decision,
-    specification_revision,
+    generate_specification_revision_id,
 )
 from forge.discovery.state import new_discovery_state
 from forge.workspace import create_workspace
@@ -100,7 +100,7 @@ def test_round_trip_preserves_provenance_clarification_and_revision(tmp_path: Pa
         Requirement(statement="Send reminders", source=InformationSource.INFERRED)
     )
     created = create_discovery(tmp_path, discovery)
-    before_revision = specification_revision(created.specification)
+    before_revision = generate_specification_revision_id(created.specification)
 
     restored = load_discovery(tmp_path)
     assert restored.discovery == discovery
@@ -118,7 +118,7 @@ def test_round_trip_preserves_provenance_clarification_and_revision(tmp_path: Pa
         f"clarification:{selected.questions[0].id}"
     )
     assert restored.discovery.functional_requirements[0].source is InformationSource.INFERRED
-    assert specification_revision(restored.specification) == before_revision
+    assert generate_specification_revision_id(restored.specification) == before_revision
     assert restored.current_decision is None
 
 

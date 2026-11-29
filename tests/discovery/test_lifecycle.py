@@ -21,7 +21,7 @@ from forge.discovery.review import (
     can_handoff,
     prepare_specification_review,
     record_review_decision,
-    specification_revision,
+    generate_specification_revision_id,
 )
 from forge.discovery.specification import build_specification, render_specification_markdown
 from forge.initialization import InitializationMode, initialize_project
@@ -160,7 +160,7 @@ def test_greenfield_discovery_reloads_with_explicit_approved_handoff(tmp_path: P
     assert restored.discovery.original_idea == IDEA
     assert restored.discovery == state.discovery
     assert restored.specification_revision == review.revision_id
-    assert specification_revision(restored.specification) == review.revision_id
+    assert generate_specification_revision_id(restored.specification) == review.revision_id
     assert restored.current_decision == approval
     assert can_handoff(restored.specification, restored.current_decision)
 
