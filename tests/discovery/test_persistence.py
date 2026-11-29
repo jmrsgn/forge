@@ -35,7 +35,7 @@ from forge.discovery.review import (
     record_review_decision,
     generate_specification_revision_id,
 )
-from forge.discovery.state import new_discovery_state
+from forge.discovery.state import create_new_discovery_state
 from forge.workspace import create_workspace
 
 
@@ -256,6 +256,6 @@ def test_update_cannot_replace_the_original_idea(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="original project idea"):
         state.with_discovery(intake_idea("Different idea"))
     with pytest.raises(DiscoveryPersistenceError, match="original project idea"):
-        save_discovery(tmp_path, new_discovery_state(intake_idea("Different idea")))
+        save_discovery(tmp_path, create_new_discovery_state(intake_idea("Different idea")))
 
     assert path.read_bytes() == previous_bytes

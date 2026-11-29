@@ -14,7 +14,11 @@ from typing import Any
 from pydantic import ValidationError
 
 from forge.discovery.models import ProjectDiscovery
-from forge.discovery.state import PERSISTENCE_SCHEMA_VERSION, DiscoveryState, new_discovery_state
+from forge.discovery.state import (
+    PERSISTENCE_SCHEMA_VERSION,
+    DiscoveryState,
+    create_new_discovery_state,
+)
 from forge.error.persistence_errors import DiscoveryPersistenceError
 from forge.workspace import WorkspaceError, validate_workspace
 
@@ -80,7 +84,7 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
 def create_discovery(project_dir: str | Path, discovery: ProjectDiscovery) -> DiscoveryState:
     """Create a new persisted discovery without replacing any existing state."""
     try:
-        state = new_discovery_state(discovery)
+        state = create_new_discovery_state(discovery)
     except (ValidationError, ValueError, TypeError) as exc:
         raise DiscoveryPersistenceError("Discovery data is invalid") from exc
     path = _state_path(project_dir)
