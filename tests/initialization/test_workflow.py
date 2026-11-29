@@ -6,7 +6,7 @@ import pytest
 
 from forge.configuration import load_project_config
 from forge.initialization import InitializationError, InitializationMode, initialize_project
-from forge.workspace import validate_workspace
+from forge.workspace import validate_workspace_path
 
 
 def test_greenfield_initializes_empty_existing_directory(tmp_path: Path) -> None:
@@ -15,7 +15,7 @@ def test_greenfield_initializes_empty_existing_directory(tmp_path: Path) -> None
     assert result.mode is InitializationMode.GREENFIELD
     assert result.project_dir == tmp_path
     assert result.workspace_dir == tmp_path / ".forge"
-    assert validate_workspace(tmp_path) == result.config
+    assert validate_workspace_path(tmp_path) == result.config
     assert load_project_config(result.workspace_dir / "project.yaml").name == "Fitness App"
     assert sorted(path.name for path in tmp_path.iterdir()) == [".forge"]
 
@@ -29,7 +29,7 @@ def test_brownfield_preserves_existing_application_files(tmp_path: Path) -> None
     result = initialize_project(tmp_path, InitializationMode.BROWNFIELD, "Existing App")
 
     assert result.mode is InitializationMode.BROWNFIELD
-    assert validate_workspace(tmp_path) == result.config
+    assert validate_workspace_path(tmp_path) == result.config
     assert application.read_text(encoding="utf-8") == "print('existing')\n"
     assert source_dir.is_dir()
     assert sorted(path.name for path in tmp_path.iterdir()) == [".forge", "app.py", "src"]
@@ -81,4 +81,4 @@ def test_repeated_initialization_preserves_workspace(
         initialize_project(tmp_path, mode, "Replacement")
 
     assert marker.read_text(encoding="utf-8") == "keep me"
-    assert validate_workspace(tmp_path).name == "Original"
+    assert validate_workspace_path(tmp_path).name == "Original"

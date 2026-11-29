@@ -7,7 +7,7 @@ import pytest
 from typer.testing import CliRunner
 
 from forge.cli import app
-from forge.workspace import validate_workspace
+from forge.workspace import validate_workspace_path
 
 runner = CliRunner()
 
@@ -52,7 +52,7 @@ def test_init_uses_current_directory_by_default(
 
     assert result.exit_code == 0
     assert "Initialized greenfield Forge workspace" in result.output
-    assert validate_workspace(tmp_path).name == "Fitness App"
+    assert validate_workspace_path(tmp_path).name == "Fitness App"
 
 
 def test_init_brownfield_preserves_files(tmp_path: Path) -> None:
@@ -66,7 +66,7 @@ def test_init_brownfield_preserves_files(tmp_path: Path) -> None:
 
     assert result.exit_code == 0
     assert application.read_text(encoding="utf-8") == "existing"
-    assert validate_workspace(tmp_path).name == "Existing App"
+    assert validate_workspace_path(tmp_path).name == "Existing App"
 
 
 def test_init_rejects_missing_options_and_invalid_mode(tmp_path: Path) -> None:

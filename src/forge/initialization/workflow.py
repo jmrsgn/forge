@@ -6,7 +6,7 @@ from pathlib import Path
 
 from forge.configuration.models import CURRENT_SCHEMA_VERSION, ProjectConfig
 from forge.error.initialization_errors import InitializationError
-from forge.workspace import WorkspaceError, create_workspace
+from forge.workspace import WorkspaceError, create_workspace_path
 
 
 class InitializationMode(str, Enum):
@@ -57,7 +57,7 @@ def initialize_project(
 
     config = ProjectConfig(schema_version=CURRENT_SCHEMA_VERSION, name=name)
     try:
-        workspace_dir = create_workspace(target, config)
+        workspace_dir = create_workspace_path(target, config)
     except WorkspaceError as exc:
         raise InitializationError(str(exc)) from exc
 

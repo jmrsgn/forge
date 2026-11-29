@@ -20,7 +20,7 @@ from forge.discovery.state import (
     create_new_discovery_state,
 )
 from forge.error.persistence_errors import DiscoveryPersistenceError
-from forge.workspace import WorkspaceError, validate_workspace
+from forge.workspace import WorkspaceError, validate_workspace_path
 
 DISCOVERY_FILE = "discovery.json"
 
@@ -31,7 +31,7 @@ def _resolve_state_path(project_dir: str | Path) -> Path:
     project_path = Path(project_dir)
 
     try:
-        validate_workspace(project_path)
+        validate_workspace_path(project_path)
     except WorkspaceError as exc:
         raise DiscoveryPersistenceError(f"Invalid Forge workspace: {exc}") from exc
 

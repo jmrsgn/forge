@@ -36,12 +36,12 @@ from forge.discovery.review import (
     generate_specification_revision_id,
 )
 from forge.discovery.state import create_new_discovery_state
-from forge.workspace import create_workspace
+from forge.workspace import create_workspace_path
 
 
 def _workspace(project_dir: Path) -> None:
     """Initialize the existing Forge workspace structure for storage tests."""
-    create_workspace(project_dir, ProjectConfig(schema_version=1, name="Fitness App"))
+    create_workspace_path(project_dir, ProjectConfig(schema_version=1, name="Fitness App"))
 
 
 def _user(statement: str) -> DiscoveryItem:
