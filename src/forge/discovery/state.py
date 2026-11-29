@@ -5,7 +5,7 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StrictInt, model_validator
 
-from forge.discovery.models import NonBlankText, ProjectDiscovery
+from forge.discovery.models import ProjectDiscovery
 from forge.discovery.review import (
     ReviewDecision,
     ReviewDecisionRecord,
@@ -13,6 +13,7 @@ from forge.discovery.review import (
     generate_specification_revision_id,
 )
 from forge.discovery.specification import DiscoverySpecification, build_specification
+from forge.utils.text_utils import NonBlankText
 
 PERSISTENCE_SCHEMA_VERSION = 1
 

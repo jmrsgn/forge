@@ -8,7 +8,6 @@ from forge.ai.contracts import AIProvider, TextGenerationRequest, TextGeneration
 from forge.discovery.models import (
     DiscoveryItem,
     InformationSource,
-    NonBlankText,
     OpenQuestion,
     ProjectDiscovery,
     ProjectProblem,
@@ -24,6 +23,7 @@ from forge.error.provider_errors import (
     ProviderRateLimitError,
     ProviderTimeoutError,
 )
+from forge.utils.text_utils import NonBlankText
 
 
 class _TargetUserCandidate(BaseModel):

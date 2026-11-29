@@ -11,7 +11,6 @@ from forge.discovery.models import (
     ClarificationRoundHistory,
     DiscoveryItem,
     InformationSource,
-    NonBlankText,
     OpenQuestion,
     ProjectDiscovery,
     ProjectProblem,
@@ -20,7 +19,7 @@ from forge.discovery.models import (
     Requirement,
 )
 from forge.error.clarification_errors import ClarificationError
-from forge.utils.text_utils import normalize_text
+from forge.utils.text_utils import NonBlankText, normalize_text
 
 _USERS_QUESTION = "Who are the intended users?"
 _PROBLEM_QUESTION = "What problem should the application solve?"
