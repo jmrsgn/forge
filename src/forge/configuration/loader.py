@@ -11,7 +11,9 @@ from forge.error.configuration_errors import ConfigurationError
 
 def load_project_config(path: str | Path) -> ProjectConfig:
     """Read and validate a project configuration YAML file."""
+
     config_path = Path(path)
+
     try:
         contents = config_path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
@@ -22,6 +24,7 @@ def load_project_config(path: str | Path) -> ProjectConfig:
     except yaml.YAMLError as exc:
         mark = getattr(exc, "problem_mark", None)
         location = f" at line {mark.line + 1}, column {mark.column + 1}" if mark else ""
+
         raise ConfigurationError(f"Malformed YAML in {config_path}{location}") from exc
 
     try:
@@ -31,4 +34,5 @@ def load_project_config(path: str | Path) -> ProjectConfig:
             f"{'.'.join(map(str, error['loc'])) or 'configuration'}: {error['msg']}"
             for error in exc.errors(include_input=False, include_context=False)
         )
+        
         raise ConfigurationError(f"Invalid configuration in {config_path}: {details}") from exc
