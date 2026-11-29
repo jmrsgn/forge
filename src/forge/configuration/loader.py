@@ -34,5 +34,5 @@ def load_project_config(path: str | Path) -> ProjectConfig:
             f"{'.'.join(map(str, error['loc'])) or 'configuration'}: {error['msg']}"
             for error in exc.errors(include_input=False, include_context=False)
         )
-        
+
         raise ConfigurationError(f"Invalid configuration in {config_path}: {details}") from exc

@@ -87,7 +87,9 @@ def test_validate_rejects_wrong_file_types(tmp_path: Path, wrong_path: str) -> N
     if wrong_path == ".forge":
         (tmp_path / ".forge").write_text("not a directory", encoding="utf-8")
     else:
-        workspace = create_workspace_path(tmp_path, ProjectConfig(schema_version=1, name="Fitness App"))
+        workspace = create_workspace_path(
+            tmp_path, ProjectConfig(schema_version=1, name="Fitness App")
+        )
         path = workspace / wrong_path
         if wrong_path == "project.yaml":
             path.unlink()

@@ -17,7 +17,9 @@ def create_workspace_path(project_dir: str | Path, config: ProjectConfig) -> Pat
     target_path = Path(project_dir)
 
     if not target_path.is_dir():
-        raise WorkspaceError(f"Project directory does not exist or is not a directory: {target_path}")
+        raise WorkspaceError(
+            f"Project directory does not exist or is not a directory: {target_path}"
+        )
 
     try:
         validated_config = ProjectConfig.model_validate(config.model_dump())
@@ -36,7 +38,7 @@ def create_workspace_path(project_dir: str | Path, config: ProjectConfig) -> Pat
     try:
         for name in REQUIRED_DIRECTORIES:
             (workspace_path / name).mkdir()
-            
+
         with (workspace_path / "project.yaml").open("x", encoding="utf-8") as file:
             yaml.safe_dump(validated_config.model_dump(), file, sort_keys=False, allow_unicode=True)
     except OSError as exc:
@@ -60,7 +62,7 @@ def validate_workspace_path(project_dir: str | Path) -> ProjectConfig:
 
     for name in REQUIRED_DIRECTORIES:
         directory = workspace_path / name
-        
+
         if directory.is_symlink() or not directory.is_dir():
             raise WorkspaceError(f"Required workspace directory is missing or invalid: {directory}")
 
