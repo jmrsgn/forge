@@ -167,7 +167,10 @@ def save_discovery_state(project_dir: str | Path, state: DiscoveryState) -> Disc
     if validated_state.discovery.original_idea != current_state.discovery.original_idea:
         raise DiscoveryPersistenceError("The original project idea cannot be changed")
 
-    if validated_state.review_history[: len(current_state.review_history)] != current_state.review_history:
+    if (
+        validated_state.review_history[: len(current_state.review_history)]
+        != current_state.review_history
+    ):
         raise DiscoveryPersistenceError("Discovery update would discard recorded review decisions")
 
     updated = DiscoveryState.model_validate(

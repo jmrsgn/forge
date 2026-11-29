@@ -12,7 +12,7 @@ from forge.discovery.clarification import (
     record_developer_answers,
     select_clarification_round,
 )
-from forge.discovery.intake import intake_idea
+from forge.discovery.intake import create_initial_discovery
 from forge.discovery.models import DiscoveryItem, InformationSource, QuestionStatus
 from forge.discovery.persistence import (
     create_discovery_state,
@@ -70,7 +70,7 @@ def test_greenfield_discovery_reloads_with_explicit_approved_handoff(tmp_path: P
     initialization = initialize_project(tmp_path, InitializationMode.GREENFIELD, "Fitness App")
     assert initialization.workspace_dir == tmp_path / ".forge"
 
-    initial = intake_idea(IDEA)
+    initial = create_initial_discovery(IDEA)
     assert initial.original_idea == IDEA
     assert initial.functional_requirements == []
     state = create_discovery_state(tmp_path, initial)
@@ -171,7 +171,7 @@ def test_greenfield_discovery_reloads_with_explicit_approved_handoff(tmp_path: P
 
 def test_invalid_ai_analysis_does_not_change_saved_discovery(tmp_path: Path) -> None:
     initialize_project(tmp_path, InitializationMode.GREENFIELD, "Fitness App")
-    state = create_discovery_state(tmp_path, intake_idea(IDEA))
+    state = create_discovery_state(tmp_path, create_initial_discovery(IDEA))
     path = tmp_path / ".forge" / "discovery.json"
     previous_bytes = path.read_bytes()
 

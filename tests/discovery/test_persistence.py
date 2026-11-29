@@ -11,7 +11,7 @@ from forge.discovery.clarification import (
     record_developer_answers,
     select_clarification_round,
 )
-from forge.discovery.intake import intake_idea
+from forge.discovery.intake import create_initial_discovery
 from forge.discovery.models import (
     DiscoveryItem,
     InformationSource,
@@ -83,7 +83,7 @@ def _complete_discovery() -> ProjectDiscovery:
 def test_round_trip_preserves_provenance_clarification_and_revision(tmp_path: Path) -> None:
     _workspace(tmp_path)
     idea = "Fitness coaches manage clients.\nKeep their wording — exactly."
-    selected = select_clarification_round(intake_idea(idea), max_questions=1)
+    selected = select_clarification_round(create_initial_discovery(idea), max_questions=1)
     discovery = record_developer_answers(
         selected.discovery,
         [
@@ -224,12 +224,12 @@ def test_failed_replace_keeps_previous_valid_state(
 
 def test_create_never_overwrites_existing_discovery(tmp_path: Path) -> None:
     _workspace(tmp_path)
-    first = create_discovery_state(tmp_path, intake_idea("First idea"))
+    first = create_discovery_state(tmp_path, create_initial_discovery("First idea"))
     path = tmp_path / ".forge" / "discovery.json"
     previous_bytes = path.read_bytes()
 
     with pytest.raises(DiscoveryPersistenceError, match="already exists"):
-        create_discovery_state(tmp_path, intake_idea("Replacement idea"))
+        create_discovery_state(tmp_path, create_initial_discovery("Replacement idea"))
 
     assert path.read_bytes() == previous_bytes
     assert load_discovery_state(tmp_path) == first
@@ -249,13 +249,15 @@ def test_load_reports_missing_file_and_rejects_symlink(tmp_path: Path) -> None:
 
 def test_update_cannot_replace_the_original_idea(tmp_path: Path) -> None:
     _workspace(tmp_path)
-    state = create_discovery_state(tmp_path, intake_idea("Original idea"))
+    state = create_discovery_state(tmp_path, create_initial_discovery("Original idea"))
     path = tmp_path / ".forge" / "discovery.json"
     previous_bytes = path.read_bytes()
 
     with pytest.raises(ValueError, match="original project idea"):
-        state.with_discovery(intake_idea("Different idea"))
+        state.with_discovery(create_initial_discovery("Different idea"))
     with pytest.raises(DiscoveryPersistenceError, match="original project idea"):
-        save_discovery_state(tmp_path, create_new_discovery_state(intake_idea("Different idea")))
+        save_discovery_state(
+            tmp_path, create_new_discovery_state(create_initial_discovery("Different idea"))
+        )
 
     assert path.read_bytes() == previous_bytes

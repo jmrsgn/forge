@@ -9,7 +9,7 @@ from forge.discovery.clarification import (
     record_developer_answers,
     select_clarification_round,
 )
-from forge.discovery.intake import intake_idea
+from forge.discovery.intake import create_initial_discovery
 from forge.discovery.models import (
     DiscoveryItem,
     InformationSource,
@@ -29,7 +29,9 @@ def _user(statement: str) -> DiscoveryItem:
 
 
 def _analyzed_discovery() -> ProjectDiscovery:
-    discovery = intake_idea("Fitness coaches manage clients and create workout programs.")
+    discovery = create_initial_discovery(
+        "Fitness coaches manage clients and create workout programs."
+    )
     discovery.problem = ProjectProblem(statement=_user("Coaches need to manage clients"))
     discovery.target_users.append(ProjectTargetUser(name=_user("Fitness coaches")))
     discovery.functional_requirements.append(
@@ -41,7 +43,7 @@ def _analyzed_discovery() -> ProjectDiscovery:
 
 
 def test_round_prioritizes_missing_information_and_existing_blockers() -> None:
-    discovery = intake_idea("Build a fitness app.")
+    discovery = create_initial_discovery("Build a fitness app.")
     discovery.functional_requirements.append(
         Requirement(statement="Manage clients", source=InformationSource.INFERRED)
     )
@@ -160,7 +162,7 @@ def test_answer_is_preserved_with_clarified_evidence_and_no_claim_overwrite() ->
 
 
 def test_direct_answers_fill_empty_core_fields_verbatim() -> None:
-    original = intake_idea("Build an application for fitness coaching.")
+    original = create_initial_discovery("Build an application for fitness coaching.")
     question_round = select_clarification_round(original)
     answers = [
         ClarificationAnswer(
@@ -203,7 +205,7 @@ def test_direct_answers_fill_empty_core_fields_verbatim() -> None:
 
 
 def test_unconfirmed_answer_does_not_create_a_target_user() -> None:
-    question_round = select_clarification_round(intake_idea("Build a coaching app."))
+    question_round = select_clarification_round(create_initial_discovery("Build a coaching app."))
     result = record_developer_answers(
         question_round.discovery,
         [ClarificationAnswer(question_id=question_round.questions[0].id, answer="Fitness coaches")],
