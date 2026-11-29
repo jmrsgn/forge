@@ -71,6 +71,8 @@ Do not silently expand the scope of a task.
 
 ## 5. Coding Standards
 
+Consult `.agents/skills/forge-coding-standards/SKILL.md` during Forge implementation, refactoring, and code review. Apply its standards to newly created or modified code; report existing violations without unrelated refactoring.
+
 - Use Python 3.12+ syntax and type annotations.
 - Prefer readable, maintainable code over clever abstractions.
 - Follow existing naming and package conventions.
