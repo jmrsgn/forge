@@ -14,7 +14,11 @@ from forge.discovery.clarification import (
 )
 from forge.discovery.intake import intake_idea
 from forge.discovery.models import DiscoveryItem, InformationSource, QuestionStatus
-from forge.discovery.persistence import create_discovery, load_discovery, save_discovery
+from forge.discovery.persistence import (
+    create_discovery_state,
+    load_discovery_state,
+    save_discovery_state,
+)
 from forge.discovery.review import (
     ReviewDecision,
     ReviewError,
@@ -69,7 +73,7 @@ def test_greenfield_discovery_reloads_with_explicit_approved_handoff(tmp_path: P
     initial = intake_idea(IDEA)
     assert initial.original_idea == IDEA
     assert initial.functional_requirements == []
-    state = create_discovery(tmp_path, initial)
+    state = create_discovery_state(tmp_path, initial)
     assert not can_handoff(state.specification, state.current_decision)
 
     analyzed = analyze_project_requirements(state.discovery, FakeProvider(_analysis_json()))
@@ -77,7 +81,7 @@ def test_greenfield_discovery_reloads_with_explicit_approved_handoff(tmp_path: P
     assert all(
         item.source is InformationSource.INFERRED for item in analyzed.functional_requirements
     )
-    state = save_discovery(tmp_path, state.with_discovery(analyzed))
+    state = save_discovery_state(tmp_path, state.with_discovery(analyzed))
 
     selected = select_clarification_round(state.discovery, max_questions=5)
     assert len(selected.questions) == 5
@@ -116,7 +120,7 @@ def test_greenfield_discovery_reloads_with_explicit_approved_handoff(tmp_path: P
             evidence_ref="original_idea",
         )
     )
-    state = save_discovery(tmp_path, state.with_discovery(clarified))
+    state = save_discovery_state(tmp_path, state.with_discovery(clarified))
 
     specification = build_specification(state.discovery)
     assert specification == state.specification
@@ -154,9 +158,9 @@ def test_greenfield_discovery_reloads_with_explicit_approved_handoff(tmp_path: P
     approval = record_review_decision(
         review, specification, decision=ReviewDecision.APPROVE, feedback="Approved for planning"
     )
-    state = save_discovery(tmp_path, state.with_decision(approval))
+    state = save_discovery_state(tmp_path, state.with_decision(approval))
 
-    restored = load_discovery(tmp_path)
+    restored = load_discovery_state(tmp_path)
     assert restored.discovery.original_idea == IDEA
     assert restored.discovery == state.discovery
     assert restored.specification_revision == review.revision_id
@@ -167,7 +171,7 @@ def test_greenfield_discovery_reloads_with_explicit_approved_handoff(tmp_path: P
 
 def test_invalid_ai_analysis_does_not_change_saved_discovery(tmp_path: Path) -> None:
     initialize_project(tmp_path, InitializationMode.GREENFIELD, "Fitness App")
-    state = create_discovery(tmp_path, intake_idea(IDEA))
+    state = create_discovery_state(tmp_path, intake_idea(IDEA))
     path = tmp_path / ".forge" / "discovery.json"
     previous_bytes = path.read_bytes()
 
@@ -175,4 +179,4 @@ def test_invalid_ai_analysis_does_not_change_saved_discovery(tmp_path: Path) -> 
         analyze_project_requirements(state.discovery, FakeProvider("not JSON"))
 
     assert path.read_bytes() == previous_bytes
-    assert load_discovery(tmp_path) == state
+    assert load_discovery_state(tmp_path) == state

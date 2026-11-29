@@ -24,9 +24,9 @@ from forge.discovery.models import (
 )
 from forge.discovery.persistence import (
     DiscoveryPersistenceError,
-    create_discovery,
-    load_discovery,
-    save_discovery,
+    create_discovery_state,
+    load_discovery_state,
+    save_discovery_state,
 )
 from forge.discovery.review import (
     ReviewDecision,
@@ -99,10 +99,10 @@ def test_round_trip_preserves_provenance_clarification_and_revision(tmp_path: Pa
     discovery.functional_requirements.append(
         Requirement(statement="Send reminders", source=InformationSource.INFERRED)
     )
-    created = create_discovery(tmp_path, discovery)
+    created = create_discovery_state(tmp_path, discovery)
     before_revision = generate_specification_revision_id(created.specification)
 
-    restored = load_discovery(tmp_path)
+    restored = load_discovery_state(tmp_path)
     assert restored.discovery == discovery
     assert restored.discovery.original_idea == idea
     assert restored.discovery.clarification_rounds == 2
@@ -124,44 +124,44 @@ def test_round_trip_preserves_provenance_clarification_and_revision(tmp_path: Pa
 
 def test_approval_survives_reload_and_latest_rejection_wins(tmp_path: Path) -> None:
     _workspace(tmp_path)
-    state = create_discovery(tmp_path, _complete_discovery())
+    state = create_discovery_state(tmp_path, _complete_discovery())
     review = prepare_specification_review(state.specification)
     approval = record_review_decision(review, state.specification, decision=ReviewDecision.APPROVE)
-    state = save_discovery(tmp_path, state.with_decision(approval))
+    state = save_discovery_state(tmp_path, state.with_decision(approval))
 
-    restored = load_discovery(tmp_path)
+    restored = load_discovery_state(tmp_path)
     assert restored.current_decision == approval
     assert can_handoff(restored.specification, restored.current_decision)
 
     rejection = record_review_decision(
         review, restored.specification, decision=ReviewDecision.REJECT, feedback="Reconsider scope"
     )
-    rejected = save_discovery(tmp_path, restored.with_decision(rejection))
-    restored = load_discovery(tmp_path)
+    rejected = save_discovery_state(tmp_path, restored.with_decision(rejection))
+    restored = load_discovery_state(tmp_path)
     assert [entry.sequence for entry in restored.review_history] == [1, 2]
     assert restored.current_decision == rejection
     assert not can_handoff(restored.specification, restored.current_decision)
     assert rejected.generation == state.generation + 1
 
     with pytest.raises(DiscoveryPersistenceError, match="changed since"):
-        save_discovery(tmp_path, state)
-    assert load_discovery(tmp_path).current_decision == rejection
+        save_discovery_state(tmp_path, state)
+    assert load_discovery_state(tmp_path).current_decision == rejection
 
 
 def test_changed_specification_makes_prior_approval_stale(tmp_path: Path) -> None:
     _workspace(tmp_path)
-    state = create_discovery(tmp_path, _complete_discovery())
+    state = create_discovery_state(tmp_path, _complete_discovery())
     review = prepare_specification_review(state.specification)
     approval = record_review_decision(review, state.specification, decision=ReviewDecision.APPROVE)
-    state = save_discovery(tmp_path, state.with_decision(approval))
+    state = save_discovery_state(tmp_path, state.with_decision(approval))
 
     updated_discovery = ProjectDiscovery.model_validate(state.discovery.model_dump())
     updated_discovery.assumptions.append(
         DiscoveryItem(statement="Clients use email", source=InformationSource.INFERRED)
     )
-    save_discovery(tmp_path, state.with_discovery(updated_discovery))
+    save_discovery_state(tmp_path, state.with_discovery(updated_discovery))
 
-    restored = load_discovery(tmp_path)
+    restored = load_discovery_state(tmp_path)
     assert restored.current_decision is None
     assert restored.review_history[0].record == approval
     assert not can_handoff(restored.specification, restored.current_decision)
@@ -173,7 +173,7 @@ def test_changed_specification_makes_prior_approval_stale(tmp_path: Path) -> Non
 )
 def test_invalid_persisted_data_fails_closed(tmp_path: Path, damage: str) -> None:
     _workspace(tmp_path)
-    create_discovery(tmp_path, _complete_discovery())
+    create_discovery_state(tmp_path, _complete_discovery())
     path = tmp_path / ".forge" / "discovery.json"
     data = json.loads(path.read_text(encoding="utf-8"))
     if damage == "json":
@@ -200,14 +200,14 @@ def test_invalid_persisted_data_fails_closed(tmp_path: Path, damage: str) -> Non
         path.write_text(json.dumps(data), encoding="utf-8")
 
     with pytest.raises(DiscoveryPersistenceError):
-        load_discovery(tmp_path)
+        load_discovery_state(tmp_path)
 
 
 def test_failed_replace_keeps_previous_valid_state(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     _workspace(tmp_path)
-    state = create_discovery(tmp_path, _complete_discovery())
+    state = create_discovery_state(tmp_path, _complete_discovery())
     path = tmp_path / ".forge" / "discovery.json"
     previous_bytes = path.read_bytes()
 
@@ -216,46 +216,46 @@ def test_failed_replace_keeps_previous_valid_state(
 
     monkeypatch.setattr("forge.discovery.persistence.os.replace", fail_replace)
     with pytest.raises(DiscoveryPersistenceError, match="Cannot write"):
-        save_discovery(tmp_path, state)
+        save_discovery_state(tmp_path, state)
 
     assert path.read_bytes() == previous_bytes
-    assert load_discovery(tmp_path) == state
+    assert load_discovery_state(tmp_path) == state
 
 
 def test_create_never_overwrites_existing_discovery(tmp_path: Path) -> None:
     _workspace(tmp_path)
-    first = create_discovery(tmp_path, intake_idea("First idea"))
+    first = create_discovery_state(tmp_path, intake_idea("First idea"))
     path = tmp_path / ".forge" / "discovery.json"
     previous_bytes = path.read_bytes()
 
     with pytest.raises(DiscoveryPersistenceError, match="already exists"):
-        create_discovery(tmp_path, intake_idea("Replacement idea"))
+        create_discovery_state(tmp_path, intake_idea("Replacement idea"))
 
     assert path.read_bytes() == previous_bytes
-    assert load_discovery(tmp_path) == first
+    assert load_discovery_state(tmp_path) == first
 
 
 def test_load_reports_missing_file_and_rejects_symlink(tmp_path: Path) -> None:
     _workspace(tmp_path)
     with pytest.raises(DiscoveryPersistenceError, match="does not exist"):
-        load_discovery(tmp_path)
+        load_discovery_state(tmp_path)
 
     outside = tmp_path / "outside.json"
     outside.write_text("{}", encoding="utf-8")
     (tmp_path / ".forge" / "discovery.json").symlink_to(outside)
     with pytest.raises(DiscoveryPersistenceError, match="symbolic link"):
-        load_discovery(tmp_path)
+        load_discovery_state(tmp_path)
 
 
 def test_update_cannot_replace_the_original_idea(tmp_path: Path) -> None:
     _workspace(tmp_path)
-    state = create_discovery(tmp_path, intake_idea("Original idea"))
+    state = create_discovery_state(tmp_path, intake_idea("Original idea"))
     path = tmp_path / ".forge" / "discovery.json"
     previous_bytes = path.read_bytes()
 
     with pytest.raises(ValueError, match="original project idea"):
         state.with_discovery(intake_idea("Different idea"))
     with pytest.raises(DiscoveryPersistenceError, match="original project idea"):
-        save_discovery(tmp_path, create_new_discovery_state(intake_idea("Different idea")))
+        save_discovery_state(tmp_path, create_new_discovery_state(intake_idea("Different idea")))
 
     assert path.read_bytes() == previous_bytes
