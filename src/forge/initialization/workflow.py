@@ -30,6 +30,7 @@ def initialize_project(
     project_dir: str | Path, mode: InitializationMode | str, name: str
 ) -> InitializationResult:
     """Create a Forge workspace after checking the selected initialization mode."""
+
     try:
         selected_mode = InitializationMode(mode)
     except ValueError as exc:
@@ -39,12 +40,14 @@ def initialize_project(
         raise InitializationError("Project name must be a nonblank string")
 
     target = Path(project_dir)
+
     if not target.is_dir():
         raise InitializationError(
             f"Project directory does not exist or is not a directory: {target}"
         )
 
     workspace_path = target / ".forge"
+
     if workspace_path.exists() or workspace_path.is_symlink():
         raise InitializationError(f"Forge workspace already exists: {workspace_path}")
 
@@ -56,6 +59,7 @@ def initialize_project(
             raise InitializationError(f"Cannot inspect project directory {target}: {exc}") from exc
 
     config = ProjectConfig(schema_version=CURRENT_SCHEMA_VERSION, name=name)
+    
     try:
         workspace_dir = create_workspace_path(target, config)
     except WorkspaceError as exc:
