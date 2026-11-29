@@ -21,6 +21,19 @@ from forge.utils.text_utils import NonBlankText, normalize_text
 
 SPECIFICATION_SCHEMA_VERSION = 1
 
+_IDENTITY_FIELDS = ("name", "summary")
+
+_USE_CASE_FIELDS = ("actor", "objective", "expected_outcome")
+
+_CLAIM_CATEGORIES = (
+    "in_scope",
+    "out_of_scope",
+    "functional_requirements",
+    "quality_requirements",
+    "constraints",
+    "assumptions",
+)
+
 
 class SpecificationIssueKind(str, Enum):
     """The objective issue categories derived from discovery data."""
@@ -96,7 +109,7 @@ def _iter_claims(discovery: ProjectDiscovery) -> Iterator[tuple[str, str, Discov
     Absent optional claims and unanswered questions yield no tuple.
     """
 
-    for field in ("name", "summary"):
+    for field in _IDENTITY_FIELDS:
         item = getattr(discovery.identity, field)
 
         if item is not None:
@@ -126,21 +139,14 @@ def _iter_claims(discovery: ProjectDiscovery) -> Iterator[tuple[str, str, Discov
     for index, use_case in enumerate(discovery.use_cases):
         context = normalize_text(use_case.actor.statement + "|" + use_case.objective.statement)
 
-        for field in ("actor", "objective", "expected_outcome"):
+        for field in _USE_CASE_FIELDS:
             yield (
                 f"use_cases.{index}.{field}",
                 f"use_cases.{context}.{field}",
                 getattr(use_case, field),
             )
 
-    for category in (
-        "in_scope",
-        "out_of_scope",
-        "functional_requirements",
-        "quality_requirements",
-        "constraints",
-        "assumptions",
-    ):
+    for category in _CLAIM_CATEGORIES:
         for index, item in enumerate(getattr(discovery, category)):
             yield f"{category}.{index}", category, item
 
@@ -447,5 +453,5 @@ def render_specification_markdown(specification: DiscoverySpecification) -> str:
 
     if not specification.issues:
         lines.append("_None identified by structural checks._")
-        
+
     return "\n".join(lines) + "\n"
