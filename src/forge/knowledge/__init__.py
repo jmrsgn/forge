@@ -8,6 +8,7 @@ from forge.knowledge.models import (
     TechnicalTradeoff,
     TechnologyCandidate,
 )
+from forge.knowledge.stack_evaluation import evaluate_technology_stack
 from forge.knowledge.workflow import initialize_project_knowledge
 
 __all__ = [
@@ -17,6 +18,7 @@ __all__ = [
     "ProjectKnowledgeDraft",
     "TechnicalTradeoff",
     "TechnologyCandidate",
+    "evaluate_technology_stack",
     "initialize_project_knowledge",
     "render_knowledge_document_drafts",
 ]

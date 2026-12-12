@@ -16,13 +16,17 @@ KNOWLEDGE_SCHEMA_VERSION = 1
 
 
 class TechnologyCandidate(BaseModel):
-    """A possible technology for one stack role, with an optional recommendation."""
+    """A proposed technology for one stack role, with evaluation notes when known."""
 
     model_config = ConfigDict(extra="forbid")
 
     role: NonBlankText
     name: NonBlankText
+    purpose: NonBlankText | None = None
     rationale: NonBlankText | None = None
+    compatibility_notes: NonBlankText | None = None
+    cost_complexity_notes: NonBlankText | None = None
+    assumptions_limitations: list[NonBlankText] = Field(default_factory=list)
     recommended: StrictBool = False
     source_item_ids: list[NonBlankText] = Field(default_factory=list)
 
