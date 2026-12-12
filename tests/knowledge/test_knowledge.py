@@ -6,10 +6,12 @@ from pydantic import ValidationError
 from forge.discovery.models import (
     DiscoveryItem,
     InformationSource,
+    OpenQuestion,
     ProjectDiscovery,
     ProjectIdentity,
     ProjectProblem,
     ProjectTargetUser,
+    QuestionStatus,
     Requirement,
     UseCase,
 )
@@ -26,6 +28,7 @@ from forge.knowledge import (
     TechnicalTradeoff,
     TechnologyCandidate,
     initialize_project_knowledge,
+    render_knowledge_document_drafts,
 )
 
 
@@ -83,10 +86,11 @@ def _discovery() -> ProjectDiscovery:
     )
 
 
-def _approved_state() -> DiscoveryState:
+def _approved_state(discovery: ProjectDiscovery | None = None) -> DiscoveryState:
     """Record an explicit approval for the current discovery revision."""
 
-    state = create_new_discovery_state(_discovery())
+    source_discovery = discovery if discovery is not None else _discovery()
+    state = create_new_discovery_state(source_discovery)
     specification = state.specification
     review = prepare_specification_review(specification)
     approval = record_review_decision(review, specification, decision=ReviewDecision.APPROVE)
@@ -300,3 +304,119 @@ def test_knowledge_snapshot_is_independent_of_source_state() -> None:
         DiscoveryItem(statement="Offline operation", source=InformationSource.INFERRED)
     )
     assert len(direct_draft.source_specification.discovery.constraints) == 1
+
+
+def test_document_drafts_preserve_source_sections_ids_and_provenance() -> None:
+    """Render project and requirements drafts from the same approved revision."""
+
+    discovery = _discovery()
+    clarified_summary = DiscoveryItem(
+        statement="Coaches plan and track programs",
+        source=InformationSource.CLARIFIED,
+        evidence_ref="clarification:q-summary",
+    )
+    discovery.identity.summary = clarified_summary
+    discovery.out_of_scope.append(
+        DiscoveryItem(statement="Process payments", source=InformationSource.INFERRED)
+    )
+    discovery.open_questions.append(
+        OpenQuestion(question="Do clients need accounts?", id="q-accounts")
+    )
+    discovery.open_questions.append(
+        OpenQuestion(
+            question="How should the project be described?",
+            id="q-summary",
+            status=QuestionStatus.RESOLVED,
+            answer=clarified_summary,
+        )
+    )
+    draft = initialize_project_knowledge(_approved_state(discovery))
+    documents = render_knowledge_document_drafts(draft)
+    item_ids = draft.source_specification.item_ids
+
+    assert documents == render_knowledge_document_drafts(draft)
+    assert documents.source_revision_id == draft.source_revision_id
+
+    for markdown in (documents.project_markdown, documents.requirements_markdown):
+        assert f"Source specification revision: `{draft.source_revision_id}`" in markdown
+        assert "(Draft)" in markdown
+        assert "PROPOSED displays an INFERRED, unconfirmed claim" in markdown
+        assert "Assumptions remain assumptions" in markdown
+        assert "q-accounts" in markdown
+        assert "Do clients need accounts?" in markdown
+        assert item_ids["constraints.0"] in markdown
+        assert item_ids["assumptions.0"] in markdown
+
+    project_markdown = documents.project_markdown
+    assert "## Project Identity" in project_markdown
+    assert "## Problem" in project_markdown
+    assert "## Objectives" in project_markdown
+    assert "## Target Users" in project_markdown
+    assert "## In Scope" in project_markdown
+    assert "## Out of Scope" in project_markdown
+    assert "Process payments — PROPOSED" in project_markdown
+    assert "Coaches plan and track programs — CLARIFIED; evidence: clarification:q-summary" in (
+        project_markdown
+    )
+    assert "How should the project be described?" not in project_markdown
+    assert "Use mobile devices — USER; evidence: original\\_idea" in project_markdown
+
+    requirements_markdown = documents.requirements_markdown
+    assert "## Functional Requirements" in requirements_markdown
+    assert "## Quality Requirements" in requirements_markdown
+    assert "## Use Cases" in requirements_markdown
+    assert item_ids["functional_requirements.0"] in requirements_markdown
+    assert item_ids["quality_requirements.0"] in requirements_markdown
+    assert item_ids["use_cases.0"] in requirements_markdown
+    assert item_ids["use_cases.0.actor"] in requirements_markdown
+    assert "Create workout programs — USER; evidence: original\\_idea" in requirements_markdown
+    assert "Respond quickly — PROPOSED" in requirements_markdown
+    assert "Clients have accounts — PROPOSED" in requirements_markdown
+
+    documents_without_optional_items = render_knowledge_document_drafts(
+        initialize_project_knowledge(_approved_state())
+    )
+    assert (
+        "## Out of Scope\n\n_Not specified._" in documents_without_optional_items.project_markdown
+    )
+    assert "## Unresolved Questions\n\n_None unresolved._" in (
+        documents_without_optional_items.project_markdown
+    )
+
+
+def test_document_rendering_escapes_user_content_without_mutation() -> None:
+    """Escape Markdown and HTML in claims and questions while leaving the draft intact."""
+
+    unsafe_name = "Coach #1 <script>alert(1)</script>\n[Read me](https://example.test)"
+    unsafe_requirement = "Show [plans](https://example.test)\n# Summary <b>here</b>"
+    discovery_data = _discovery().model_dump()
+    discovery_data["original_idea"] += (
+        f"\nCall it {unsafe_name}. The app must {unsafe_requirement}."
+    )
+    discovery = ProjectDiscovery.model_validate(discovery_data)
+    discovery.identity.name = _user_item(unsafe_name)
+    discovery.functional_requirements.append(
+        Requirement(
+            statement=unsafe_requirement,
+            source=InformationSource.USER,
+            evidence_ref="original_idea",
+        )
+    )
+    discovery.open_questions.append(
+        OpenQuestion(question="Which <platform>?\n# Decide", id="q-platform")
+    )
+    draft = initialize_project_knowledge(_approved_state(discovery))
+    original_draft_data = draft.model_dump()
+
+    documents = render_knowledge_document_drafts(draft)
+
+    assert "Coach \\#1 &lt;script&gt;alert(1)&lt;/script&gt;<br>" in documents.project_markdown
+    assert "\\[Read me\\](https://example.test)" in documents.project_markdown
+    assert "Show \\[plans\\](https://example.test)<br>\\# Summary &lt;b&gt;here&lt;/b&gt;" in (
+        documents.requirements_markdown
+    )
+    assert "Which &lt;platform&gt;?<br>\\# Decide" in documents.project_markdown
+    assert "Which &lt;platform&gt;?<br>\\# Decide" in documents.requirements_markdown
+    assert "<script>" not in documents.project_markdown
+    assert "<b>" not in documents.requirements_markdown
+    assert draft.model_dump() == original_draft_data

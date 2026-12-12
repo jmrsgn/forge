@@ -6,18 +6,13 @@ from collections import defaultdict
 from collections.abc import Iterator
 from enum import Enum
 from hashlib import sha256
-from html import escape
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from forge.discovery.models import (
-    DiscoveryItem,
-    InformationSource,
-    ProjectDiscovery,
-    QuestionStatus,
-)
-from forge.utils.text_utils import NonBlankText, normalize_text
+from forge.discovery.markdown import render_claim, render_claim_section
+from forge.discovery.models import DiscoveryItem, ProjectDiscovery, QuestionStatus
+from forge.utils.text_utils import NonBlankText, escape_inline_markdown, normalize_text
 
 SPECIFICATION_SCHEMA_VERSION = 1
 
@@ -281,43 +276,6 @@ def build_specification(discovery: ProjectDiscovery) -> DiscoverySpecification:
     )
 
 
-def _escape_inline_markdown(value: str) -> str:
-    """Escape claim text for safe inline Markdown rendering."""
-
-    escaped = escape(value, quote=False).replace("\\", "\\\\")
-    for marker in ("`", "*", "_", "[", "]", "#", "|", "!"):
-        escaped = escaped.replace(marker, f"\\{marker}")
-
-    return escaped.replace("\r\n", "<br>").replace("\n", "<br>").replace("\r", "<br>")
-
-
-def _render_claim(path: str, item: DiscoveryItem, ids: dict[str, str]) -> str:
-    """Render one claim with its provenance and evidence reference."""
-
-    status = "PROPOSED" if item.source is InformationSource.INFERRED else item.source.value.upper()
-    evidence = (
-        f"; evidence: {_escape_inline_markdown(item.evidence_ref)}" if item.evidence_ref else ""
-    )
-
-    return f"- **{_escape_inline_markdown(ids[path])}** {_escape_inline_markdown(item.statement)} — {status}{evidence}"
-
-
-def _render_section(
-    title: str, category: str, items: list[DiscoveryItem], ids: dict[str, str]
-) -> list[str]:
-    """Render a collection of claims or a visible empty marker."""
-
-    lines = [f"## {title}", ""]
-    lines.extend(
-        _render_claim(f"{category}.{index}", item, ids) for index, item in enumerate(items)
-    )
-
-    if not items:
-        lines.append("_Not specified._")
-
-    return [*lines, ""]
-
-
 def render_specification_markdown(specification: DiscoverySpecification) -> str:
     """Render the validated structured specification deterministically."""
 
@@ -348,9 +306,7 @@ def render_specification_markdown(specification: DiscoverySpecification) -> str:
 
         lines.append(f"**{label}:**")
         lines.append(
-            _render_claim(f"identity.{field}", item, ids)
-            if item is not None
-            else "_Not specified._"
+            render_claim(f"identity.{field}", item, ids) if item is not None else "_Not specified._"
         )
         lines.append("")
 
@@ -359,13 +315,13 @@ def render_specification_markdown(specification: DiscoverySpecification) -> str:
     if discovery.problem is None or discovery.problem.statement is None:
         lines.append("_Problem not specified._")
     else:
-        lines.append(_render_claim("problem.statement", discovery.problem.statement, ids))
+        lines.append(render_claim("problem.statement", discovery.problem.statement, ids))
 
     lines.extend(("", "### Objectives", ""))
 
     goals = discovery.problem.goals if discovery.problem is not None else []
 
-    lines.extend(_render_claim(f"problem.goals.{i}", item, ids) for i, item in enumerate(goals))
+    lines.extend(render_claim(f"problem.goals.{i}", item, ids) for i, item in enumerate(goals))
 
     if not goals:
         lines.append("_Not specified._")
@@ -375,29 +331,27 @@ def render_specification_markdown(specification: DiscoverySpecification) -> str:
     lines.extend(("## Target Users", ""))
 
     for index, user in enumerate(discovery.target_users):
-        lines.append(_render_claim(f"target_users.{index}.name", user.name, ids))
+        lines.append(render_claim(f"target_users.{index}.name", user.name, ids))
 
         if user.description is not None:
             lines.append(
-                "  " + _render_claim(f"target_users.{index}.description", user.description, ids)
+                "  " + render_claim(f"target_users.{index}.description", user.description, ids)
             )
 
         for goal_index, goal in enumerate(user.goals):
-            lines.append(
-                "  " + _render_claim(f"target_users.{index}.goals.{goal_index}", goal, ids)
-            )
+            lines.append("  " + render_claim(f"target_users.{index}.goals.{goal_index}", goal, ids))
 
     if not discovery.target_users:
         lines.append("_Not specified._")
 
     lines.append("")
 
-    lines.extend(_render_section("In Scope", "in_scope", discovery.in_scope, ids))
-    lines.extend(_render_section("Out of Scope", "out_of_scope", discovery.out_of_scope, ids))
+    lines.extend(render_claim_section("In Scope", "in_scope", discovery.in_scope, ids))
+    lines.extend(render_claim_section("Out of Scope", "out_of_scope", discovery.out_of_scope, ids))
     lines.extend(("## Use Cases", ""))
 
     for index, use_case in enumerate(discovery.use_cases):
-        lines.append(f"### {_escape_inline_markdown(ids[f'use_cases.{index}'])}")
+        lines.append(f"### {escape_inline_markdown(ids[f'use_cases.{index}'])}")
         lines.append("")
 
         for field, label in (
@@ -406,7 +360,7 @@ def render_specification_markdown(specification: DiscoverySpecification) -> str:
             ("expected_outcome", "Expected outcome"),
         ):
             lines.append(f"**{label}:**")
-            lines.append(_render_claim(f"use_cases.{index}.{field}", getattr(use_case, field), ids))
+            lines.append(render_claim(f"use_cases.{index}.{field}", getattr(use_case, field), ids))
 
         lines.append("")
 
@@ -419,7 +373,7 @@ def render_specification_markdown(specification: DiscoverySpecification) -> str:
         ("Constraints", "constraints"),
         ("Assumptions", "assumptions"),
     ):
-        lines.extend(_render_section(title, category, getattr(discovery, category), ids))
+        lines.extend(render_claim_section(title, category, getattr(discovery, category), ids))
 
     lines.extend(("## Open Questions and Decisions", ""))
 
@@ -427,13 +381,13 @@ def render_specification_markdown(specification: DiscoverySpecification) -> str:
         label = "BLOCKING" if question.blocking else "optional"
 
         lines.append(
-            f"- **{_escape_inline_markdown(ids[f'open_questions.{index}'])}** {_escape_inline_markdown(question.question)} "
+            f"- **{escape_inline_markdown(ids[f'open_questions.{index}'])}** {escape_inline_markdown(question.question)} "
             f"— {question.status.value.upper()}, {label}"
         )
 
         if question.answer is not None:
             lines.append(
-                "  " + _render_claim(f"open_questions.{index}.answer", question.answer, ids)
+                "  " + render_claim(f"open_questions.{index}.answer", question.answer, ids)
             )
 
     if not discovery.open_questions:
@@ -443,13 +397,13 @@ def render_specification_markdown(specification: DiscoverySpecification) -> str:
 
     for issue in specification.issues:
         references = (
-            f" (items: {', '.join(_escape_inline_markdown(item_id) for item_id in issue.related_ids)})"
+            f" (items: {', '.join(escape_inline_markdown(item_id) for item_id in issue.related_ids)})"
             if issue.related_ids
             else ""
         )
 
         lines.append(
-            f"- **{_escape_inline_markdown(issue.id)}** [{issue.kind.value}] {_escape_inline_markdown(issue.statement)}{references}"
+            f"- **{escape_inline_markdown(issue.id)}** [{issue.kind.value}] {escape_inline_markdown(issue.statement)}{references}"
         )
 
     if not specification.issues:
