@@ -71,7 +71,7 @@ Do not silently expand the scope of a task.
 
 ## 5. Coding Standards
 
-Consult `.agents/skills/forge-coding-standards/SKILL.md` during Forge implementation, refactoring, and code review. Apply its standards to newly created or modified code; report existing violations without unrelated refactoring.
+Apply `.agents/skills/forge-coding-standards/SKILL.md` during implementation and refactoring. When the developer requests code review, apply `.agents/skills/forge-code-review/SKILL.md`, which must consult and enforce the coding standards skill. Explicit code review invocation authorizes confirmed, in-scope corrections. Human review and approval remain required before committing, pushing, or proceeding to the next milestone.
 
 - Use Python 3.12+ syntax and type annotations.
 - Prefer readable, maintainable code over clever abstractions.
