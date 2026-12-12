@@ -211,6 +211,7 @@ def _get_issues(discovery: ProjectDiscovery, ids: dict[str, str]) -> list[Specif
         related: list[str],
     ) -> None:
         """Append an issue with a stable ID derived from its meaning."""
+
         issues.append(
             SpecificationIssue(
                 id=f"ISS-{_generate_hash(kind.value, statement, *related)}",

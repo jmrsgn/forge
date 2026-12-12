@@ -21,9 +21,9 @@ from forge.discovery.review import (
     ReviewError,
     SpecificationReview,
     can_handoff,
+    generate_specification_revision_id,
     prepare_specification_review,
     record_review_decision,
-    generate_specification_revision_id,
 )
 from forge.discovery.specification import build_specification
 

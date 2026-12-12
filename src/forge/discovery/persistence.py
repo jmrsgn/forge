@@ -173,10 +173,10 @@ def save_discovery_state(project_dir: str | Path, state: DiscoveryState) -> Disc
     ):
         raise DiscoveryPersistenceError("Discovery update would discard recorded review decisions")
 
-    updated = DiscoveryState.model_validate(
+    updated_state = DiscoveryState.model_validate(
         {**validated_state.model_dump(), "generation": current_state.generation + 1}
     )
 
-    _write_state_atomically(_resolve_state_path(project_dir), updated, create=False)
+    _write_state_atomically(_resolve_state_path(project_dir), updated_state, create=False)
 
-    return updated
+    return updated_state

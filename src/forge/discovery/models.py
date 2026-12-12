@@ -47,6 +47,7 @@ class DiscoveryItem(BaseModel):
     @model_validator(mode="after")
     def validate_evidence_ref(self) -> Self:
         """Enforce the evidence-reference rule for this item's source."""
+
         if self.source is InformationSource.USER and self.evidence_ref != "original_idea":
             raise ValueError("USER information requires original_idea evidence")
         if self.source is InformationSource.CLARIFIED and (
@@ -156,6 +157,7 @@ class OpenQuestion(BaseModel):
     @model_validator(mode="after")
     def validate_resolution(self) -> Self:
         """Require a matching clarified answer for resolved questions."""
+
         if self.status is QuestionStatus.RESOLVED:
             if self.id is None or self.answer is None:
                 raise ValueError("Resolved questions require an id and answer")
@@ -183,6 +185,7 @@ class ClarificationRoundHistory(BaseModel):
     @model_validator(mode="after")
     def validate_unique_question_ids(self) -> Self:
         """Keep a round's selected questions unambiguous."""
+
         if len(self.question_ids) != len(set(self.question_ids)):
             raise ValueError("Clarification round question ids must be unique")
 

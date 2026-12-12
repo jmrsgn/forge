@@ -23,9 +23,9 @@ from forge.discovery.review import (
     ReviewDecision,
     ReviewError,
     can_handoff,
+    generate_specification_revision_id,
     prepare_specification_review,
     record_review_decision,
-    generate_specification_revision_id,
 )
 from forge.discovery.specification import build_specification, render_specification_markdown
 from forge.initialization import InitializationMode, initialize_project

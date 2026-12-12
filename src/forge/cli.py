@@ -15,6 +15,7 @@ app = typer.Typer(
 
 def _show_version(value: bool) -> None:
     """Print the installed Forge version when the option is selected."""
+
     if value:
         typer.echo(f"forge {version('forge')}")
         raise typer.Exit()
@@ -39,6 +40,7 @@ def init(
     path: Annotated[Path, typer.Option("--path", help="Existing project directory.")] = Path("."),
 ) -> None:
     """Initialize Forge in an empty or existing project directory."""
+
     try:
         result = initialize_project(path, mode, name)
     except InitializationError as exc:

@@ -93,18 +93,18 @@ class DiscoveryState(BaseModel):
         if not isinstance(discovery, ProjectDiscovery):
             raise TypeError("Updated discovery must be a ProjectDiscovery")
 
-        validated = ProjectDiscovery.model_validate(discovery.model_dump())
+        validated_discovery = ProjectDiscovery.model_validate(discovery.model_dump())
 
-        if validated.original_idea != self.discovery.original_idea:
+        if validated_discovery.original_idea != self.discovery.original_idea:
             raise ValueError("The original project idea cannot be changed")
 
         return type(self)(
             schema_version=PERSISTENCE_SCHEMA_VERSION,
             generation=self.generation,
             specification_revision=generate_specification_revision_id(
-                build_specification(validated)
+                build_specification(validated_discovery)
             ),
-            discovery=validated,
+            discovery=validated_discovery,
             review_history=[entry.model_dump() for entry in self.review_history],
         )
 
@@ -146,12 +146,14 @@ def create_new_discovery_state(discovery: ProjectDiscovery) -> DiscoveryState:
     if not isinstance(discovery, ProjectDiscovery):
         raise TypeError("Discovery must be a ProjectDiscovery")
 
-    validated = ProjectDiscovery.model_validate(discovery.model_dump())
+    validated_discovery = ProjectDiscovery.model_validate(discovery.model_dump())
 
     return DiscoveryState(
         schema_version=PERSISTENCE_SCHEMA_VERSION,
         generation=1,
-        specification_revision=generate_specification_revision_id(build_specification(validated)),
-        discovery=validated,
+        specification_revision=generate_specification_revision_id(
+            build_specification(validated_discovery)
+        ),
+        discovery=validated_discovery,
         review_history=[],
     )

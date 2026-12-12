@@ -12,6 +12,7 @@ from forge.discovery.models import (
     ProjectDiscovery,
     ProjectProblem,
     ProjectTargetUser,
+    Requirement,
     UseCase,
 )
 from forge.error.analysis_errors import RequirementsAnalysisError
@@ -212,12 +213,14 @@ def analyze_project_requirements(
 
     # Extend functional requirements from analysis
     updated_discovery.functional_requirements.extend(
-        _create_inferred_item(statement) for statement in analysis.functional_requirements
+        Requirement(statement=statement, source=InformationSource.INFERRED)
+        for statement in analysis.functional_requirements
     )
 
     # Extend quality requirements from analysis
     updated_discovery.quality_requirements.extend(
-        _create_inferred_item(statement) for statement in analysis.quality_requirements
+        Requirement(statement=statement, source=InformationSource.INFERRED)
+        for statement in analysis.quality_requirements
     )
 
     # Extend constraints from analysis

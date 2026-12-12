@@ -30,4 +30,5 @@ class AIProvider(Protocol):
 
     def generate_text_response(self, request: TextGenerationRequest) -> TextGenerationResponse:
         """Generate a text response for one request."""
+
         ...

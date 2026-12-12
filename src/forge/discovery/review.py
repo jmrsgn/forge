@@ -35,11 +35,11 @@ class ReviewDecision(str, Enum):
 def generate_specification_revision_id(specification: DiscoverySpecification) -> str:
     """Fingerprint all validated structured content, including provenance and issues."""
 
-    validated = DiscoverySpecification.model_validate(specification.model_dump())
+    validated_specification = DiscoverySpecification.model_validate(specification.model_dump())
 
     # Preserves key ordering
     canonical_json = json.dumps(
-        validated.model_dump(
+        validated_specification.model_dump(
             mode="json",
             exclude={"discovery": {"clarification_rounds", "clarification_history"}},
         ),
@@ -166,11 +166,11 @@ class ReviewDecisionRecord(BaseModel):
 def prepare_specification_review(specification: DiscoverySpecification) -> SpecificationReview:
     """Validate and snapshot a specification for developer review."""
 
-    validated = DiscoverySpecification.model_validate(specification.model_dump())
+    validated_specification = DiscoverySpecification.model_validate(specification.model_dump())
 
     return SpecificationReview(
-        specification=validated.model_dump(),
-        revision_id=generate_specification_revision_id(validated),
+        specification=validated_specification.model_dump(),
+        revision_id=generate_specification_revision_id(validated_specification),
     )
 
 
@@ -224,11 +224,13 @@ def can_handoff(
     if decision_record.decision is not ReviewDecision.APPROVE:
         return False
     try:
-        validated = DiscoverySpecification.model_validate(specification.model_dump())
-        record = ReviewDecisionRecord.model_validate(decision_record.model_dump())
+        validated_specification = DiscoverySpecification.model_validate(specification.model_dump())
+        validated_record = ReviewDecisionRecord.model_validate(decision_record.model_dump())
+        has_no_blockers = not _collect_blocking_issues(validated_specification)
+        matches_revision = validated_record.revision_id == generate_specification_revision_id(
+            validated_specification
+        )
 
-        return not _collect_blocking_issues(
-            validated
-        ) and record.revision_id == generate_specification_revision_id(validated)
+        return has_no_blockers and matches_revision
     except (ValidationError, ValueError):
         return False

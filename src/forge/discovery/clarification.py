@@ -103,7 +103,7 @@ def select_clarification_round(
             "which platform?": 0,
             "can clients sign in?": 1,
         }
-        resolve_questions = {"can clients sign in?"}
+        resolved_questions = {"can clients sign in?"}
         question_text_by_id = {"q-existing": "can clients sign in?"}
     """
 
@@ -114,6 +114,7 @@ def select_clarification_round(
         priority: int, text: str, blocking: bool, index: int | None = None
     ) -> None:
         """Stage a question candidate with its priority and existing index."""
+
         question_candidates.append((priority, text, blocking, index))
 
     if type(max_questions) is not int or max_questions < 1:
@@ -136,7 +137,7 @@ def select_clarification_round(
 
     out_of_scope_list = {normalize_text(item.statement) for item in updated_discovery.out_of_scope}
 
-    # Check if any inferred items are already confirmed; if so, don't ask about them.
+    # Surface exact conflicts between required capabilities and excluded scope.
     for requirement in updated_discovery.functional_requirements:
         if normalize_text(requirement.statement) in out_of_scope_list:
             add_question_candidate(
@@ -296,15 +297,15 @@ def record_developer_answers(
     question_replacements: dict[int, OpenQuestion] = {}
     confirmed_question_indexes: set[int] = set()
 
-    for answer in answers:
-        if not isinstance(answer, ClarificationAnswer):
+    for submitted_answer in answers:
+        if not isinstance(submitted_answer, ClarificationAnswer):
             raise ClarificationError("Answers must be ClarificationAnswer values")
 
-        if answer.question_id in seen_question_ids:
+        if submitted_answer.question_id in seen_question_ids:
             raise ClarificationError("Duplicate answer for a clarification question")
 
-        seen_question_ids.add(answer.question_id)
-        question_index = question_index_by_id.get(answer.question_id)
+        seen_question_ids.add(submitted_answer.question_id)
+        question_index = question_index_by_id.get(submitted_answer.question_id)
 
         if question_index is None:
             raise ClarificationError("Unknown question id")
@@ -314,19 +315,19 @@ def record_developer_answers(
         if question.status is not QuestionStatus.UNRESOLVED:
             raise ClarificationError("Question is already answered or deferred")
 
-        if answer.confirmed_claim:
+        if submitted_answer.confirmed_claim:
             if question.question not in (_USERS_QUESTION, _PROBLEM_QUESTION, _CAPABILITY_QUESTION):
                 raise ClarificationError("Question cannot directly populate a discovery claim")
 
             confirmed_question_indexes.add(question_index)
 
-        answer = (
+        clarified_item = (
             DiscoveryItem(
-                statement=answer.answer,
+                statement=submitted_answer.answer,
                 source=InformationSource.CLARIFIED,
                 evidence_ref=f"clarification:{question.id}",
             )
-            if answer.answer is not None
+            if submitted_answer.answer is not None
             else None
         )
 
@@ -335,8 +336,10 @@ def record_developer_answers(
             question=question.question,
             blocking=question.blocking,
             id=question.id,
-            status=QuestionStatus.RESOLVED if answer is not None else QuestionStatus.DEFERRED,
-            answer=answer,
+            status=QuestionStatus.RESOLVED
+            if clarified_item is not None
+            else QuestionStatus.DEFERRED,
+            answer=clarified_item,
         )
 
     for question_index, question in question_replacements.items():

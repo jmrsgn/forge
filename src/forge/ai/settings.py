@@ -25,6 +25,7 @@ class ProviderSettings(BaseModel):
     @model_validator(mode="after")
     def validate_provider(self) -> Self:
         """Require a model for OpenAI and reject one for the fake provider."""
+
         if self.provider is ProviderName.OPENAI and (self.model is None or not self.model.strip()):
             raise ValueError("OpenAI provider requires a nonblank model")
         if self.provider is ProviderName.FAKE and self.model is not None:

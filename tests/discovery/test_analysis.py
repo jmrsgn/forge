@@ -153,6 +153,22 @@ def test_existing_identity_is_not_overwritten() -> None:
     assert original.open_questions == []
 
 
+def test_analyzed_requirements_use_requirement_models() -> None:
+    """Keep both requirement collections consistent with their declared domain type."""
+
+    discovery = create_initial_discovery("Build a coaching app.")
+    provider = FakeProvider(
+        _response(
+            functional_requirements=["Manage clients"], quality_requirements=["Fast response"]
+        )
+    )
+
+    analyzed_discovery = analyze_project_requirements(discovery, provider)
+
+    assert type(analyzed_discovery.functional_requirements[0]) is Requirement
+    assert type(analyzed_discovery.quality_requirements[0]) is Requirement
+
+
 @pytest.mark.parametrize(
     "response",
     [

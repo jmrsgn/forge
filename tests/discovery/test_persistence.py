@@ -31,9 +31,9 @@ from forge.discovery.persistence import (
 from forge.discovery.review import (
     ReviewDecision,
     can_handoff,
+    generate_specification_revision_id,
     prepare_specification_review,
     record_review_decision,
-    generate_specification_revision_id,
 )
 from forge.discovery.state import create_new_discovery_state
 from forge.workspace import create_workspace_path

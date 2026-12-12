@@ -59,7 +59,7 @@ def initialize_project(
             raise InitializationError(f"Cannot inspect project directory {target}: {exc}") from exc
 
     config = ProjectConfig(schema_version=CURRENT_SCHEMA_VERSION, name=name)
-    
+
     try:
         workspace_dir = create_workspace_path(target, config)
     except WorkspaceError as exc:
