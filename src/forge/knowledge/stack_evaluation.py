@@ -7,7 +7,6 @@ from typing import Self
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, model_validator
 
 from forge.ai.contracts import AIProvider, TextGenerationRequest, TextGenerationResponse
-from forge.discovery.models import DiscoveryItem
 from forge.error.provider_errors import (
     ProviderAuthenticationError,
     ProviderConfigurationError,
@@ -17,17 +16,9 @@ from forge.error.provider_errors import (
     ProviderTimeoutError,
 )
 from forge.error.stack_evaluation_errors import StackEvaluationError
+from forge.knowledge.context import build_evaluation_context
 from forge.knowledge.models import ProjectKnowledgeDraft, TechnologyCandidate
 from forge.utils.text_utils import NonBlankText, normalize_text
-
-_CONTEXT_CATEGORIES = (
-    "functional_requirements",
-    "quality_requirements",
-    "constraints",
-    "assumptions",
-    "in_scope",
-    "out_of_scope",
-)
 
 
 class _EvaluatedCandidateResponse(TechnologyCandidate):
@@ -79,77 +70,6 @@ class _StackEvaluationResponse(BaseModel):
         return self
 
 
-def _claim_context(item: DiscoveryItem, item_id: str, category: str) -> dict[str, str | None]:
-    """Represent a discovery claim with its existing ID and provenance."""
-
-    return {
-        "id": item_id,
-        "category": category,
-        "statement": item.statement,
-        "source": item.source.value,
-        "evidence_ref": item.evidence_ref,
-    }
-
-
-def _build_evaluation_context(draft: ProjectKnowledgeDraft) -> dict[str, object]:
-    """Select relevant approved-specification claims without the raw original idea."""
-
-    specification = draft.source_specification
-    discovery = specification.discovery
-    item_ids = specification.item_ids
-    claims: list[dict[str, str | None]] = []
-
-    for field in ("name", "summary"):
-        item = getattr(discovery.identity, field)
-
-        if item is not None:
-            claims.append(_claim_context(item, item_ids[f"identity.{field}"], f"identity.{field}"))
-
-    if discovery.problem is not None:
-        if discovery.problem.statement is not None:
-            claims.append(
-                _claim_context(
-                    discovery.problem.statement,
-                    item_ids["problem.statement"],
-                    "problem.statement",
-                )
-            )
-
-        for index, goal in enumerate(discovery.problem.goals):
-            claims.append(_claim_context(goal, item_ids[f"problem.goals.{index}"], "goal"))
-
-    for index, target_user in enumerate(discovery.target_users):
-        claims.append(
-            _claim_context(target_user.name, item_ids[f"target_users.{index}.name"], "target_user")
-        )
-
-    for category in _CONTEXT_CATEGORIES:
-        for index, item in enumerate(getattr(discovery, category)):
-            claims.append(_claim_context(item, item_ids[f"{category}.{index}"], category))
-
-    use_cases: list[dict[str, object]] = []
-
-    for index, use_case in enumerate(discovery.use_cases):
-        use_case_fields = []
-
-        for field in ("actor", "objective", "expected_outcome"):
-            use_case_fields.append(
-                _claim_context(
-                    getattr(use_case, field),
-                    item_ids[f"use_cases.{index}.{field}"],
-                    field,
-                )
-            )
-
-        use_cases.append({"id": item_ids[f"use_cases.{index}"], "claims": use_case_fields})
-
-    return {
-        "source_revision_id": draft.source_revision_id,
-        "claims": claims,
-        "use_cases": use_cases,
-    }
-
-
 def _generate_stack_evaluation_prompt(draft: ProjectKnowledgeDraft) -> str:
     """Request structured proposals while treating project statements only as data.
 
@@ -170,7 +90,7 @@ def _generate_stack_evaluation_prompt(draft: ProjectKnowledgeDraft) -> str:
         }
     """
 
-    context_json = json.dumps(_build_evaluation_context(draft), ensure_ascii=False)
+    context_json = json.dumps(build_evaluation_context(draft), ensure_ascii=False)
 
     return (
         "Evaluate a minimal, coherent technology stack for this approved project specification. "

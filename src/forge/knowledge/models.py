@@ -1,5 +1,6 @@
 """Domain contracts for a proposed project knowledge draft."""
 
+from hashlib import sha256
 from typing import Literal, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, field_validator, model_validator
@@ -10,9 +11,15 @@ from forge.discovery.review import (
     generate_specification_revision_id,
 )
 from forge.discovery.specification import DiscoverySpecification
-from forge.utils.text_utils import NonBlankText
+from forge.utils.text_utils import NonBlankText, normalize_text
 
 KNOWLEDGE_SCHEMA_VERSION = 1
+
+
+def generate_component_id(name: str) -> str:
+    """Derive a stable ID; changing the normalized component name changes the ID."""
+
+    return f"CMP-{sha256(normalize_text(name).encode('utf-8')).hexdigest()[:16]}"
 
 
 class TechnologyCandidate(BaseModel):
@@ -40,8 +47,39 @@ class TechnologyCandidate(BaseModel):
         return self
 
 
+class ArchitectureComponent(BaseModel):
+    """A proposed component linked to requirements and selected stack candidates.
+
+    Dependencies reference IDs of components this one relies on or communicates with.
+    They do not encode build order; runtime interaction cycles may be valid.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    id: NonBlankText
+    name: NonBlankText
+    responsibility: NonBlankText
+    depends_on_ids: list[NonBlankText] = Field(default_factory=list)
+    technology_refs: dict[NonBlankText, NonBlankText] = Field(default_factory=dict)
+    source_item_ids: list[NonBlankText] = Field(min_length=1)
+
+    @model_validator(mode="after")
+    def validate_component_identity(self) -> Self:
+        """Require a name-derived ID and unique normalized technology roles."""
+
+        if self.id != generate_component_id(self.name):
+            raise ValueError("Component ID must match its normalized name")
+
+        normalized_roles = [normalize_text(role) for role in self.technology_refs]
+
+        if len(normalized_roles) != len(set(normalized_roles)):
+            raise ValueError("Component technology roles must be unique")
+
+        return self
+
+
 class ArchitectureProposal(BaseModel):
-    """A proposed high-level architecture with links to discovery claims."""
+    """A proposed high-level architecture with linked components and discovery claims."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -49,6 +87,41 @@ class ArchitectureProposal(BaseModel):
     summary: NonBlankText
     rationale: NonBlankText | None = None
     source_item_ids: list[NonBlankText] = Field(default_factory=list)
+    boundaries: list[NonBlankText] = Field(default_factory=list)
+    external_integrations: list[NonBlankText] = Field(default_factory=list)
+    components: list[ArchitectureComponent] = Field(default_factory=list)
+    data_flow: NonBlankText | None = None
+    persistence_strategy: NonBlankText | None = None
+    communication_approach: NonBlankText | None = None
+    security_considerations: list[NonBlankText] = Field(default_factory=list)
+    reliability_scalability_considerations: list[NonBlankText] = Field(default_factory=list)
+    assumptions_limitations: list[NonBlankText] = Field(default_factory=list)
+    alternatives: list[NonBlankText] = Field(default_factory=list)
+    unresolved_decisions: list[NonBlankText] = Field(default_factory=list)
+
+    @model_validator(mode="after")
+    def validate_component_references(self) -> Self:
+        """Reject duplicate, unknown, or self dependencies while permitting cycles."""
+
+        component_ids = {component.id for component in self.components}
+        normalized_names = {normalize_text(component.name) for component in self.components}
+
+        if len(component_ids) != len(self.components) or len(normalized_names) != len(
+            self.components
+        ):
+            raise ValueError("Architecture components must have unique normalized names")
+
+        for component in self.components:
+            if len(component.depends_on_ids) != len(set(component.depends_on_ids)):
+                raise ValueError("Component dependencies must be unique")
+
+            if component.id in component.depends_on_ids:
+                raise ValueError("Component cannot depend on itself")
+
+            if not set(component.depends_on_ids).issubset(component_ids):
+                raise ValueError("Component dependency references an unknown component")
+
+        return self
 
 
 class TechnicalTradeoff(BaseModel):
@@ -121,7 +194,7 @@ class ProjectKnowledgeDraft(BaseModel):
 
     @model_validator(mode="after")
     def validate_source_and_references(self) -> Self:
-        """Require an eligible source revision and known, unique item references."""
+        """Require eligible source, known item IDs, and selected technology references."""
 
         expected_revision_id = generate_specification_revision_id(self.source_specification)
 
@@ -148,5 +221,25 @@ class ProjectKnowledgeDraft(BaseModel):
 
                 if not set(source_item_ids).issubset(valid_item_ids):
                     raise ValueError("Knowledge source item reference is not in the specification")
+
+        recommended_technologies = {
+            (normalize_text(candidate.role), normalize_text(candidate.name))
+            for candidate in self.technology_candidates
+            if candidate.recommended
+        }
+
+        for architecture in self.architecture_proposals:
+            for component in architecture.components:
+                if len(component.source_item_ids) != len(set(component.source_item_ids)):
+                    raise ValueError("Component source item references must be unique")
+
+                if not set(component.source_item_ids).issubset(valid_item_ids):
+                    raise ValueError("Component source item reference is not in the specification")
+
+                for role, name in component.technology_refs.items():
+                    technology_key = (normalize_text(role), normalize_text(name))
+
+                    if technology_key not in recommended_technologies:
+                        raise ValueError("Component technology reference is not recommended")
 
         return self
