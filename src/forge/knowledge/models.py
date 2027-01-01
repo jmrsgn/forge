@@ -124,8 +124,33 @@ class ArchitectureProposal(BaseModel):
         return self
 
 
+class TechnologyReference(BaseModel):
+    """Identify an existing stack candidate by its displayed role and name."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    role: NonBlankText
+    name: NonBlankText
+
+
+class TradeoffOptionAssessment(BaseModel):
+    """Record proposed benefits, drawbacks, and uncertainty for one option."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    option: NonBlankText
+    benefits: list[NonBlankText] = Field(min_length=1)
+    drawbacks: list[NonBlankText] = Field(min_length=1)
+    risks_limitations: list[NonBlankText] = Field(default_factory=list)
+    assumptions_unverified: list[NonBlankText] = Field(default_factory=list)
+
+
 class TechnicalTradeoff(BaseModel):
-    """Options for a technical decision and any reasoned preference."""
+    """Compare options without approving a preference or promoting AI reasoning.
+
+    Source IDs retain claim provenance; they do not verify the analysis. A proposal
+    title links to the current architecture, so renaming it invalidates the link.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
@@ -134,13 +159,37 @@ class TechnicalTradeoff(BaseModel):
     preferred_option: NonBlankText | None = None
     rationale: NonBlankText | None = None
     source_item_ids: list[NonBlankText] = Field(default_factory=list)
+    option_assessments: list[TradeoffOptionAssessment] = Field(default_factory=list)
+    existing_recommendation: NonBlankText | None = None
+    technology_refs: list[TechnologyReference] = Field(default_factory=list)
+    architecture_proposal_title: NonBlankText | None = None
+    component_ids: list[NonBlankText] = Field(default_factory=list)
+    conflicting_item_ids: list[NonBlankText] = Field(default_factory=list)
+    conflict_explanation: NonBlankText | None = None
+    unresolved_questions: list[NonBlankText] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def validate_preference(self) -> Self:
         """Keep a proposed preference within distinct options and explain it."""
 
-        if len(self.options) != len(set(self.options)):
+        normalized_options = [normalize_text(option) for option in self.options]
+
+        if len(normalized_options) != len(set(normalized_options)):
             raise ValueError("Technical tradeoff options must be unique")
+
+        if self.option_assessments:
+            assessed_options = [assessment.option for assessment in self.option_assessments]
+
+            if len(assessed_options) != len(self.options) or set(assessed_options) != set(
+                self.options
+            ):
+                raise ValueError("Each tradeoff option requires exactly one matching assessment")
+
+        if (
+            self.existing_recommendation is not None
+            and self.existing_recommendation not in self.options
+        ):
+            raise ValueError("Existing recommendation must be one of the tradeoff options")
 
         if self.preferred_option is not None:
             if self.preferred_option not in self.options:
@@ -148,6 +197,23 @@ class TechnicalTradeoff(BaseModel):
 
             if self.rationale is None:
                 raise ValueError("Preferred option requires a rationale")
+
+        if self.conflicting_item_ids and self.conflict_explanation is None:
+            raise ValueError("Conflicting items require an explanation")
+
+        technology_keys = [
+            (normalize_text(reference.role), normalize_text(reference.name))
+            for reference in self.technology_refs
+        ]
+
+        if len(technology_keys) != len(set(technology_keys)):
+            raise ValueError("Tradeoff technology references must be unique")
+
+        if len(self.component_ids) != len(set(self.component_ids)):
+            raise ValueError("Tradeoff component references must be unique")
+
+        if len(self.conflicting_item_ids) != len(set(self.conflicting_item_ids)):
+            raise ValueError("Conflicting item references must be unique")
 
         return self
 
@@ -180,6 +246,7 @@ class ProjectKnowledgeDraft(BaseModel):
     technology_candidates: list[TechnologyCandidate] = Field(default_factory=list)
     architecture_proposals: list[ArchitectureProposal] = Field(default_factory=list)
     technical_tradeoffs: list[TechnicalTradeoff] = Field(default_factory=list)
+    no_tradeoffs_rationale: NonBlankText | None = None
     roadmap_entries: list[DevelopmentRoadmapEntry] = Field(default_factory=list)
 
     @field_validator("source_specification", mode="before")
@@ -203,6 +270,16 @@ class ProjectKnowledgeDraft(BaseModel):
 
         if not can_handoff(self.source_specification, self.source_approval):
             raise ValueError("Knowledge source requires an eligible approval")
+
+        if self.technical_tradeoffs and self.no_tradeoffs_rationale is not None:
+            raise ValueError("A no-tradeoffs rationale cannot accompany tradeoffs")
+
+        if self.no_tradeoffs_rationale is not None and (
+            not self.technology_candidates
+            or len(self.architecture_proposals) != 1
+            or not self.architecture_proposals[0].components
+        ):
+            raise ValueError("Completed empty analysis requires stack and architecture proposals")
 
         valid_item_ids = set(self.source_specification.item_ids.values())
         proposal_groups = (
@@ -241,5 +318,68 @@ class ProjectKnowledgeDraft(BaseModel):
 
                     if technology_key not in recommended_technologies:
                         raise ValueError("Component technology reference is not recommended")
+
+        candidates_by_key = {
+            (normalize_text(candidate.role), normalize_text(candidate.name)): candidate
+            for candidate in self.technology_candidates
+        }
+        conflict_item_ids = {
+            item_id
+            for path, item_id in self.source_specification.item_ids.items()
+            if path.startswith(
+                ("functional_requirements.", "quality_requirements.", "constraints.")
+            )
+        }
+        tradeoff_questions: set[str] = set()
+
+        for tradeoff in self.technical_tradeoffs:
+            normalized_question = normalize_text(tradeoff.question)
+
+            if normalized_question in tradeoff_questions:
+                raise ValueError("Tradeoff questions must be unique")
+
+            tradeoff_questions.add(normalized_question)
+
+            if not set(tradeoff.conflicting_item_ids).issubset(conflict_item_ids):
+                raise ValueError("Tradeoff conflict must reference a requirement or constraint")
+
+            existing_option_names: set[str] = set()
+
+            for reference in tradeoff.technology_refs:
+                technology_key = (normalize_text(reference.role), normalize_text(reference.name))
+                candidate = candidates_by_key.get(technology_key)
+
+                if candidate is None:
+                    raise ValueError("Tradeoff references an unknown technology candidate")
+
+                if candidate.recommended:
+                    existing_option_names.add(normalize_text(candidate.name))
+
+            if tradeoff.architecture_proposal_title is None:
+                if tradeoff.component_ids:
+                    raise ValueError("Component references require an architecture proposal")
+            else:
+                matching_proposals = [
+                    proposal
+                    for proposal in self.architecture_proposals
+                    if normalize_text(proposal.title)
+                    == normalize_text(tradeoff.architecture_proposal_title)
+                ]
+
+                if len(matching_proposals) != 1:
+                    raise ValueError("Tradeoff requires one matching architecture proposal title")
+
+                component_ids = {component.id for component in matching_proposals[0].components}
+
+                if not set(tradeoff.component_ids).issubset(component_ids):
+                    raise ValueError("Tradeoff references an unknown architecture component")
+
+                existing_option_names.add(normalize_text(matching_proposals[0].title))
+
+            if (
+                tradeoff.existing_recommendation is not None
+                and normalize_text(tradeoff.existing_recommendation) not in existing_option_names
+            ):
+                raise ValueError("Existing recommendation does not match a linked proposal")
 
         return self

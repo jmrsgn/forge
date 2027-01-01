@@ -9,9 +9,12 @@ from forge.knowledge.models import (
     ProjectKnowledgeDraft,
     TechnicalTradeoff,
     TechnologyCandidate,
+    TechnologyReference,
+    TradeoffOptionAssessment,
     generate_component_id,
 )
 from forge.knowledge.stack_evaluation import evaluate_technology_stack
+from forge.knowledge.tradeoff_analysis import analyze_technical_tradeoffs
 from forge.knowledge.workflow import initialize_project_knowledge
 
 __all__ = [
@@ -22,6 +25,9 @@ __all__ = [
     "ProjectKnowledgeDraft",
     "TechnicalTradeoff",
     "TechnologyCandidate",
+    "TechnologyReference",
+    "TradeoffOptionAssessment",
+    "analyze_technical_tradeoffs",
     "evaluate_technology_stack",
     "generate_architecture_proposal",
     "generate_component_id",
